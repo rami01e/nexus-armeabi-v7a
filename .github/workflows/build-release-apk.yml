@@ -40,26 +40,6 @@ jobs:
       - name: Install JS dependencies
         run: bun install
 
-      - name: Check Flexa credentials are configured
-        env:
-          GPR_USER: ${{ secrets.GPR_USER }}
-          GPR_KEY: ${{ secrets.GPR_KEY }}
-        run: |
-          if [ -z "$GPR_USER" ] || [ -z "$GPR_KEY" ]; then
-            echo "::error::Missing repo secrets GPR_USER / GPR_KEY."
-            echo "::error::The build downloads co.flexa:spend from GitHub Packages (flexa/flexa-android),"
-            echo "::error::which requires a GitHub Personal Access Token with 'read:packages' scope."
-            echo "::error::Create a classic PAT, then add repo secrets: GPR_USER (your username) and GPR_KEY (the token)."
-            exit 1
-          fi
-
-      - name: Configure Flexa GitHub Packages credentials
-        run: |
-          cat > android/local.properties <<EOF
-          gpr.user=${{ secrets.GPR_USER }}
-          gpr.key=${{ secrets.GPR_KEY }}
-          EOF
-
       - name: Fetch LND native libraries (includes armeabi-v7a liblnd.so)
         run: |
           # NOTE: a browser User-Agent is REQUIRED - the download host sits behind
