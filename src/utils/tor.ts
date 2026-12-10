@@ -1,5 +1,4 @@
-import {Platform, NativeModules} from 'react-native';
-import DeviceInfo from 'react-native-device-info';
+import {Platform} from 'react-native';
 import * as RNFS from '@dr.pogodin/react-native-fs';
 
 import fetch from './fetch';
@@ -10,27 +9,19 @@ type TorSpec = typeof import('react-native-nitro-tor').RnTor;
 let cachedTor: TorSpec | null | undefined;
 
 // check if NitroTor is available
-// currently only not available on Android arm32 (armeabi-v7a)
+// determined by actually loading the module instead of assuming from the CPU ABI,
+// so armeabi-v7a (32-bit) devices can use Tor too; the native lib ships for all ABIs
 export const canUseTorOnThisDevice = async (): Promise<boolean> => {
   if (Platform.OS !== 'android') {
     return true;
   }
 
   try {
-    if (DeviceInfo?.supportedAbis) {
-      const abis: string[] = await DeviceInfo.supportedAbis();
-      return abis.some(a => a === 'arm64-v8a' || a === 'x86_64' || a === 'x86');
-    }
+    const mod = await import('react-native-nitro-tor');
+    return mod?.RnTor != null;
   } catch {
-    // ignore
+    return false;
   }
-
-  // fallback where DeviceInfo fails
-  const abis: string[] | undefined =
-    NativeModules.PlatformConstants.supportedAbis;
-  return Array.isArray(abis)
-    ? abis.some(a => a === 'arm64-v8a' || a === 'x86_64' || a === 'x86')
-    : false;
 };
 
 // lazily load the nitro-tor module if supported
