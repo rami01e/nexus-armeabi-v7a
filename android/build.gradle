@@ -20,24 +20,14 @@ buildscript {
     }
 }
 
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file('local.properties')
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withInputStream { stream ->
-        localProperties.load(stream)
-    }
-}
-
+// NOTE: co.flexa:spend (the Flexa SDK) is published publicly on Maven Central,
+// so the authenticated "flexa/flexa-android" GitHub Packages repository is no
+// longer needed and the build requires no GitHub credentials at all.
+// Maven Central is also injected automatically by the React Native gradle
+// plugin; the explicit entry below just makes it deterministic.
 allprojects {
     repositories {
-        maven {
-          name = "GitHubPackages"
-          url = uri("https://maven.pkg.github.com/flexa/flexa-android")
-          credentials {
-              username = localProperties.getProperty("gpr.user")
-              password = localProperties.getProperty("gpr.key")
-          }
-      }
+        mavenCentral()
     }
 }
 
