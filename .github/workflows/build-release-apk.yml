@@ -39,12 +39,52 @@ jobs:
 
       - name: Install CMake 3.30.5 (pinned by ReactAndroid source build)
         run: |
-          # React Native 0.83 compiles react-android from source and pins
-          # CMake 3.30.5 (ReactAndroid/build.gradle.kts), which the runner's
-          # Android SDK does not ship -> CXX1300. Install the exact version.
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "cmake;3.30.5" > /dev/null
-          "$ANDROID_HOME/cmake/3.30.5/bin/cmake" --version | head -1
+          set -e
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          CMAKE_DIR="$SDK/cmake/3.30.5"
+
+          echo "SDK dir      : $SDK"
+          echo "Target CMake : $CMAKE_DIR"
+
+          # 0. Make sure sdkmanager itself exists (bootstrap cmdline-tools if the
+          #    runner image ever ships without them)
+          SDKMGR="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMGR" ]; then
+            echo "cmdline-tools not found on runner - bootstrapping..."
+            curl -fsSL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            mkdir -p "$SDK/cmdline-tools/latest"
+            unzip -q /tmp/clt.zip -d "$SDK/cmdline-tools"
+            cp -a "$SDK/cmdline-tools/cmdline-tools/." "$SDK/cmdline-tools/latest/"
+          fi
+
+          # 1. Accept all SDK licenses (this also lets AGP auto-install the NDK later)
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+
+          # 2. Install the exact CMake version - output fully visible this time,
+          #    and auto-answer any license prompt by piping "yes"
+          yes | "$SDKMGR" "cmake;3.30.5" \
+            || echo "::warning::sdkmanager exited non-zero for cmake;3.30.5 - verifying below"
+
+          # 3. If the SDK package did not land, fall back to official Kitware
+          #    binaries installed in the exact SDK layout AGP expects
+          if [ ! -x "$CMAKE_DIR/bin/cmake" ]; then
+            echo "::warning::$CMAKE_DIR/bin/cmake is missing - CMake packages the SDK offers:"
+            "$SDKMGR" --list 2>/dev/null | grep -i cmake || true
+            echo "Falling back to Kitware CMake 3.30.5 binaries..."
+            mkdir -p "$CMAKE_DIR"
+            curl -fsSL -o /tmp/cmake.tar.gz \
+              https://github.com/Kitware/CMake/releases/download/v3.30.5/cmake-3.30.5-linux-x86_64.tar.gz
+            tar -xzf /tmp/cmake.tar.gz -C "$CMAKE_DIR" --strip-components=1
+            # AGP expects ninja next to cmake (the SDK package ships it there)
+            curl -fsSL -o /tmp/ninja.zip \
+              https://github.com/ninja-build/ninja/releases/download/v1.12.1/ninja-linux.zip
+            unzip -q -o /tmp/ninja.zip -d "$CMAKE_DIR/bin"
+            chmod +x "$CMAKE_DIR/bin/ninja"
+          fi
+
+          # 4. Verify
+          "$CMAKE_DIR/bin/cmake" --version | head -1
 
       - name: Install JS dependencies
         run: bun install
