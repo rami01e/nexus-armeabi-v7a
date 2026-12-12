@@ -1,0 +1,32 @@
+diff --git a/node_modules/react-native-nitro-lndltc/android/src/main/cpp/cpp-adapter.cpp b/node_modules/react-native-nitro-lndltc/android/src/main/cpp/cpp-adapter.cpp
+index bb01472..104e4c6 100644
+--- a/node_modules/react-native-nitro-lndltc/android/src/main/cpp/cpp-adapter.cpp
++++ b/node_modules/react-native-nitro-lndltc/android/src/main/cpp/cpp-adapter.cpp
+@@ -2,6 +2,27 @@
+ #include <fbjni/fbjni.h>
+ #include "NitroLndltcOnLoad.hpp"
+ 
++// ---------------------------------------------------------------------------
++// MWEB scan-key stub
++//
++// The lndmobile build shipped with this app (lndmobile-android-v0.17.3-cshared)
++// predates MWEB support and does not export walletKitImportMwebScanKey, which
++// react-native-nitro-lndltc@0.0.6 links against (see cpp/liblnd.h). Provide a
++// stub definition so the library links; at runtime the call rejects with an
++// error instead of the whole build failing with an undefined-symbol error.
++// Remove this stub when the app ships an MWEB-enabled lndmobile build.
++// ---------------------------------------------------------------------------
++#include "liblnd.h"
++
++void walletKitImportMwebScanKey(char* data, int length, CCallback callback) {
++  (void)data;
++  (void)length;
++  if (callback.onError != nullptr) {
++    callback.onError(callback.errorContext,
++                     "MWEB scan key import is not supported by this lndmobile build");
++  }
++}
++
+ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void*) {
+   return facebook::jni::initialize(vm, []() {
+     margelo::nitro::nitrolndltc::registerAllNatives();
